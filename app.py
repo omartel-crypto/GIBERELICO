@@ -5,6 +5,13 @@ import os
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
+import streamlit.components.v1 as components
+from datetime import datetime
+try:
+    from zoneinfo import ZoneInfo
+    TZ = ZoneInfo("America/Lima")
+except Exception:
+    TZ = None
 
 st.set_page_config(page_title="Ácido Giberélico · Pedregal", page_icon="🍇", layout="wide")
 AQUI = os.path.dirname(os.path.abspath(__file__))
@@ -31,6 +38,24 @@ VISTAS = {
 st.markdown(f"""
 <style>
 .block-container {{padding-top: .8rem; padding-bottom: 1rem; max-width: 1500px;}}
+.topbtns {{display:flex; justify-content:flex-end; gap:10px; margin-bottom:8px;}}
+.topbtns button {{border:none; border-radius:6px; padding:8px 16px; font-weight:700; font-size:14px; color:white; cursor:pointer;
+  box-shadow:0 2px 6px rgba(0,0,0,.15);}}
+.topbtns .png {{background:{ROJO};}} .topbtns .full {{background:#16806f;}}
+.topbtns button:hover {{filter:brightness(1.12);}}
+.head {{display:flex; align-items:center; justify-content:space-between; gap:20px; color:white; border-radius:12px;
+  padding:16px 32px; margin-bottom:12px; box-shadow:0 6px 18px rgba(110,6,16,.30);
+  background: linear-gradient(90deg, #c4151f 0%, {ROJO} 45%, #5c0a12 100%);}}
+.head .logo {{display:flex; align-items:center; gap:18px; min-width:250px;}}
+.head .marca {{font-family:Georgia,'Times New Roman',serif; font-size:36px; font-weight:700; line-height:.9; text-align:right;}}
+.head .marca i {{display:block; font-size:14px; font-weight:700; margin-top:4px;}}
+.head .centro {{text-align:center; flex:1;}}
+.head .centro h1 {{margin:0; font-size:30px; font-weight:800; letter-spacing:.5px; color:white; padding:0;}}
+.head .centro p {{margin:4px 0 0 0; font-size:15px; opacity:.92;}}
+.head .der {{text-align:right; min-width:200px;}}
+.head .der .l {{font-size:12px; letter-spacing:1px; text-transform:uppercase; opacity:.9;}}
+.head .der .h {{font-size:28px; font-weight:800; line-height:1.15;}}
+.head .der .f {{font-size:12.5px; opacity:.9;}}
 .banner-css {{background: linear-gradient(100deg,#2f4a1e 0%,#5b7a2a 35%,{ROJO} 65%,{ROJO_OSC} 100%);
   border-radius:14px; padding:26px 36px; color:white; text-align:right; margin-bottom:12px;}}
 .banner-css h1 {{font-family:Georgia,serif; font-size:52px; margin:0; color:white;}}
@@ -105,14 +130,61 @@ df_all = cargar()
 anios_all = sorted(df_all["Año"].unique())
 color_anio = {a: COLOR_ANIO[-len(anios_all):][i] for i, a in enumerate(anios_all)}
 
-# ======================= banner =======================
-banner = next((os.path.join(AQUI, b) for b in ["banner.png", "banner.jpg"] if os.path.exists(os.path.join(AQUI, b))), None)
-if banner:
-    st.image(banner, use_container_width=True)
-else:
-    st.markdown("<div class='banner-css'><h1>Pedregal</h1><i>the fruit company</i></div>", unsafe_allow_html=True)
+# ======================= encabezado =======================
+UVA = """<svg width='58' height='66' viewBox='0 0 58 66'><path d='M30 10 C30 4 35 2 41 2' stroke='#6b8e23' stroke-width='3' fill='none'/>
+<path d='M33 6 C40 0 50 3 49 10 C42 12 36 10 33 6Z' fill='#7cb342'/>""" + "".join(
+    f"<circle cx='{x}' cy='{y}' r='7' fill='url(#gu)' stroke='#5f8f1f' stroke-width='.8'/>" for x, y in
+    [(17, 18), (29, 16), (41, 18), (11, 29), (23, 28), (35, 28), (47, 29), (17, 39), (29, 39), (41, 39),
+     (23, 49), (35, 49), (29, 59)]) + """<defs><radialGradient id='gu' cx='35%' cy='30%'><stop offset='0%' stop-color='#f1ffb0'/>
+<stop offset='100%' stop-color='#8bc34a'/></radialGradient></defs></svg>"""
+_ruta = os.path.join(AQUI, "reporte_base.csv")
+_act = datetime.fromtimestamp(os.path.getmtime(_ruta), TZ) if os.path.exists(_ruta) else datetime.now(TZ)
+_dias = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"]
+_hora = f"{_act.hour % 12 or 12:02d}:{_act:%M} {'a. m.' if _act.hour < 12 else 'p. m.'}"
+_fecha = f"{_dias[_act.weekday()]} {_act:%d/%m/%Y}"
+
+
+def encabezado(subtitulo, nombre_png):
+    st.markdown(f"""
+<div class='topbtns'>
+  <button id='btn-png' class='png' data-nombre='{nombre_png}'>📷 Descargar imagen HD (PNG)</button>
+  <button id='btn-full' class='full'>⤢ Pantalla completa</button>
+</div>
+<div class='head'>
+  <div class='logo'><div class='marca'>Pedregal<i>the fruit company</i></div>{UVA}</div>
+  <div class='centro'><h1>APLICACIÓN DE ÁCIDO GIBERÉLICO</h1><p>{subtitulo}</p></div>
+  <div class='der'><div class='l'>Última actualización</div><div class='h'>{_hora}</div><div class='f'>{_fecha}</div></div>
+</div>""", unsafe_allow_html=True)
+    # botones: descarga PNG (solo tabla + gráfico + histórico) y pantalla completa
+    components.html("""
+<script>
+const W = window.parent, P = W.document;
+function conH2C(cb){
+  if (W.html2canvas) return cb();
+  let s = P.getElementById('h2c-lib');
+  if (!s){ s = P.createElement('script'); s.id = 'h2c-lib';
+           s.src = 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js'; P.head.appendChild(s); }
+  s.addEventListener('load', cb);
+}
+function enlazar(){
+  const b1 = P.getElementById('btn-png'), b2 = P.getElementById('btn-full');
+  if (!b1 || !b2){ setTimeout(enlazar, 300); return; }
+  if (!b1.dataset.ok){ b1.dataset.ok = 1;
+    b1.addEventListener('click', () => { const txt = b1.innerHTML; b1.innerHTML = '⏳ Generando...';
+      conH2C(() => { const el = P.querySelector('.st-key-captura') || P.querySelector('section.main');
+        W.html2canvas(el, {scale: 2.5, backgroundColor: '#ffffff', useCORS: true}).then(c => {
+          const a = P.createElement('a'); a.download = (b1.dataset.nombre || 'giberelico') + '.png';
+          a.href = c.toDataURL('image/png'); a.click(); b1.innerHTML = txt; }); }); }); }
+  if (!b2.dataset.ok){ b2.dataset.ok = 1;
+    b2.addEventListener('click', () => { if (!P.fullscreenElement) P.documentElement.requestFullscreen(); else P.exitFullscreen(); }); }
+}
+enlazar();
+</script>""", height=0)
+
 
 # ======================= vista + filtros =======================
+encabezado("Área de Control de Calidad · Medida proyectada a la fecha de aplicación (evaluación más cercana ± crec. diario)",
+           f"Giberelico_{datetime.now(TZ):%Y%m%d_%H%M}")
 nombres = list(VISTAS.keys())
 if hasattr(st, "segmented_control"):
     vista_n = st.segmented_control("Vista", nombres, default=nombres[0], label_visibility="collapsed") or nombres[0]
@@ -246,71 +318,81 @@ def barras(data, nom, f, alto=430):
     return fig
 
 
-st.write("")
-if len(medidas) == 1:
-    nom, (col, f, _) = next(iter(medidas.items()))
-    A, B = st.columns([1.3, 1])
-    with A:
+try:
+    captura = st.container(key="captura")   # zona que se exporta a PNG
+except TypeError:
+    captura = st.container()
+with captura:
+    _ctx = " · ".join(x for x in [V["titulo"], uno_o_varios(d["Fundo"].str.title(), "fundos"),
+                                  ("Lote " if d["Lote N"].nunique() == 1 else "") + uno_o_varios(d["Lote N"], "lotes"), uno_o_varios(d["Variedad"], "variedades"),
+                                  "Campañas " + ", ".join(str(x) for x in sorted(d["Año"].unique()))])
+    st.markdown(f"<div style='font-weight:800;color:#a60a17;font-size:15px;margin:2px 0 4px 2px'>🍇 {_ctx}</div>",
+                unsafe_allow_html=True)
+    st.write("")
+    if len(medidas) == 1:
+        nom, (col, f, _) = next(iter(medidas.items()))
+        A, B = st.columns([1.3, 1])
+        with A:
+            st.markdown(f"<div class='sec'>Aplicación de {V['titulo']} · por lote</div>", unsafe_allow_html=True)
+            st.markdown(f"<div class='tabla-wrap'>{tabla_html(L)}</div>", unsafe_allow_html=True)
+        with B:
+            st.markdown(f"<div class='sec'>Tamaño {nom} a la fecha de aplicación</div>", unsafe_allow_html=True)
+            st.plotly_chart(barras(L, nom, f), use_container_width=True)
+    else:
         st.markdown(f"<div class='sec'>Aplicación de {V['titulo']} · por lote</div>", unsafe_allow_html=True)
         st.markdown(f"<div class='tabla-wrap'>{tabla_html(L)}</div>", unsafe_allow_html=True)
-    with B:
-        st.markdown(f"<div class='sec'>Tamaño {nom} a la fecha de aplicación</div>", unsafe_allow_html=True)
-        st.plotly_chart(barras(L, nom, f), use_container_width=True)
-else:
-    st.markdown(f"<div class='sec'>Aplicación de {V['titulo']} · por lote</div>", unsafe_allow_html=True)
-    st.markdown(f"<div class='tabla-wrap'>{tabla_html(L)}</div>", unsafe_allow_html=True)
-    cols = st.columns(len(medidas))
-    for c, (nom, (col, f, proy)) in zip(cols, medidas.items()):
-        with c:
-            tit = f"{nom} a la fecha de aplicación" if proy else f"{nom} · evaluación más cercana"
-            st.markdown(f"<div class='sec'>{tit}</div>", unsafe_allow_html=True)
-            st.plotly_chart(barras(L, nom, f, alto=380), use_container_width=True)
+        cols = st.columns(len(medidas))
+        for c, (nom, (col, f, proy)) in zip(cols, medidas.items()):
+            with c:
+                tit = f"{nom} a la fecha de aplicación" if proy else f"{nom} · evaluación más cercana"
+                st.markdown(f"<div class='sec'>{tit}</div>", unsafe_allow_html=True)
+                st.plotly_chart(barras(L, nom, f, alto=380), use_container_width=True)
 
-# ======================= comparativo por campaña =======================
-st.markdown("<div class='sec' style='margin-top:18px'>📊 Comparativo por campaña</div>", unsafe_allow_html=True)
-nom_c = st.radio("Medida", list(medidas.keys()), horizontal=True, label_visibility="collapsed") \
-    if len(medidas) > 1 else next(iter(medidas))
-col_c, f_c, _ = medidas[nom_c]
-k1, k2 = st.columns([1, 1.2])
+    # ======================= comparativo por campaña =======================
+    st.markdown("<div class='sec' style='margin-top:18px'>📊 Comparativo por campaña</div>", unsafe_allow_html=True)
+    nom_c = st.radio("Medida", list(medidas.keys()), horizontal=True, label_visibility="collapsed") \
+        if len(medidas) > 1 else next(iter(medidas))
+    col_c, f_c, _ = medidas[nom_c]
+    k1, k2 = st.columns([1, 1.2])
 
-with k1:
-    piv = L.pivot_table(index="N° Aplicación", columns="Año", values=nom_c, aggfunc="mean").sort_index()
-    ddc = L.pivot_table(index="N° Aplicación", columns="Año", values="DDC", aggfunc="mean").sort_index()
-    ys, filas = list(piv.columns), []
-    for n in piv.index:
-        fila = {"Aplicación": APP_TXT.get(n, str(n))}
-        for y in ys:
-            v, dd = piv.loc[n, y], ddc.loc[n, y]
-            fila[str(y)] = "-" if pd.isna(v) else f"{f_c.format(v)}  (DDC {dd:.0f})"
-        if len(ys) >= 2 and pd.notna(piv.loc[n, ys[-1]]) and pd.notna(piv.loc[n, ys[-2]]) and piv.loc[n, ys[-2]]:
-            p = piv.loc[n, ys[-1]] / piv.loc[n, ys[-2]] - 1
-            fila[f"Δ {ys[-1]} vs {ys[-2]}"] = f"{'▲' if p >= 0 else '▼'} {p:+.1%}"
-        filas.append(fila)
-    st.markdown(f"**{nom_c} promedio por aplicación y campaña**")
-    st.dataframe(pd.DataFrame(filas).fillna(""), hide_index=True, use_container_width=True)
-    res = (L.groupby("Año").agg(Lotes=("Lote N", "nunique"), Aplicaciones=(nom_c, "size"),
-                                 DDC=("DDC", "mean"), Promedio=(nom_c, "mean"))
-             .reset_index().sort_values("Año", ascending=False))
-    res["DDC"] = res["DDC"].round(0)
-    res["Promedio"] = res["Promedio"].map(lambda v: "-" if pd.isna(v) else f_c.format(v))
-    st.dataframe(res.rename(columns={"DDC": "DDC prom."}), hide_index=True, use_container_width=True)
+    with k1:
+        piv = L.pivot_table(index="N° Aplicación", columns="Año", values=nom_c, aggfunc="mean").sort_index()
+        ddc = L.pivot_table(index="N° Aplicación", columns="Año", values="DDC", aggfunc="mean").sort_index()
+        ys, filas = list(piv.columns), []
+        for n in piv.index:
+            fila = {"Aplicación": APP_TXT.get(n, str(n))}
+            for y in ys:
+                v, dd = piv.loc[n, y], ddc.loc[n, y]
+                fila[str(y)] = "-" if pd.isna(v) else f"{f_c.format(v)}  (DDC {dd:.0f})"
+            if len(ys) >= 2 and pd.notna(piv.loc[n, ys[-1]]) and pd.notna(piv.loc[n, ys[-2]]) and piv.loc[n, ys[-2]]:
+                p = piv.loc[n, ys[-1]] / piv.loc[n, ys[-2]] - 1
+                fila[f"Δ {ys[-1]} vs {ys[-2]}"] = f"{'▲' if p >= 0 else '▼'} {p:+.1%}"
+            filas.append(fila)
+        st.markdown(f"**{nom_c} promedio por aplicación y campaña**")
+        st.dataframe(pd.DataFrame(filas).fillna(""), hide_index=True, use_container_width=True)
+        res = (L.groupby("Año").agg(Lotes=("Lote N", "nunique"), Aplicaciones=(nom_c, "size"),
+                                     DDC=("DDC", "mean"), Promedio=(nom_c, "mean"))
+                 .reset_index().sort_values("Año", ascending=False))
+        res["DDC"] = res["DDC"].round(0)
+        res["Promedio"] = res["Promedio"].map(lambda v: "-" if pd.isna(v) else f_c.format(v))
+        st.dataframe(res.rename(columns={"DDC": "DDC prom."}), hide_index=True, use_container_width=True)
 
-with k2:
-    fig = go.Figure()
-    for anio, ga in L.dropna(subset=[nom_c, "DDC"]).groupby("Año"):
-        g = ga.groupby("N° Aplicación").agg(ddc=("DDC", "mean"), v=(nom_c, "mean")).reset_index()
-        fig.add_scatter(x=ga["DDC"], y=ga[nom_c], mode="markers", showlegend=False,
-                        marker=dict(color=color_anio.get(anio), size=7, opacity=.35),
-                        hovertext="Lote " + ga["Lote N"] + " · " + ga["Aplicación"] + " · " + str(anio))
-        fig.add_scatter(x=g["ddc"], y=g["v"], mode="lines+markers+text", name=str(anio),
-                        line=dict(color=color_anio.get(anio), width=3), marker=dict(size=10),
-                        text=[APP_TXT.get(n, n) for n in g["N° Aplicación"]], textposition="top center")
-    fig.update_layout(height=430, plot_bgcolor="white", margin=dict(l=10, r=10, t=40, b=10),
-                      title=dict(text=f"{nom_c} vs DDC (línea = promedio por aplicación)", x=.5, font=dict(size=14)),
-                      xaxis=dict(title="DDC", gridcolor="#eee"),
-                      yaxis=dict(title=nom_c, gridcolor="#eee", tickformat=".0%" if "%" in f_c else None),
-                      legend=dict(orientation="h", y=-.15))
-    st.plotly_chart(fig, use_container_width=True)
+    with k2:
+        fig = go.Figure()
+        for anio, ga in L.dropna(subset=[nom_c, "DDC"]).groupby("Año"):
+            g = ga.groupby("N° Aplicación").agg(ddc=("DDC", "mean"), v=(nom_c, "mean")).reset_index()
+            fig.add_scatter(x=ga["DDC"], y=ga[nom_c], mode="markers", showlegend=False,
+                            marker=dict(color=color_anio.get(anio), size=7, opacity=.35),
+                            hovertext="Lote " + ga["Lote N"] + " · " + ga["Aplicación"] + " · " + str(anio))
+            fig.add_scatter(x=g["ddc"], y=g["v"], mode="lines+markers+text", name=str(anio),
+                            line=dict(color=color_anio.get(anio), width=3), marker=dict(size=10),
+                            text=[APP_TXT.get(n, n) for n in g["N° Aplicación"]], textposition="top center")
+        fig.update_layout(height=430, plot_bgcolor="white", margin=dict(l=10, r=10, t=40, b=10),
+                          title=dict(text=f"{nom_c} vs DDC (línea = promedio por aplicación)", x=.5, font=dict(size=14)),
+                          xaxis=dict(title="DDC", gridcolor="#eee"),
+                          yaxis=dict(title=nom_c, gridcolor="#eee", tickformat=".0%" if "%" in f_c else None),
+                          legend=dict(orientation="h", y=-.15))
+        st.plotly_chart(fig, use_container_width=True)
 
 # ======================= detalle =======================
 with st.expander("🔎 Detalle de cálculo por cuartel (evaluación usada, crecimiento diario, fuente, foto)"):
