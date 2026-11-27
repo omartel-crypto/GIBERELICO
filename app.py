@@ -37,12 +37,12 @@ VISTAS = {
 # ======================= estilos =======================
 st.markdown(f"""
 <style>
-.block-container {{padding-top: .8rem; padding-bottom: 1rem; max-width: 1500px;}}
-.topbtns {{display:flex; justify-content:flex-end; gap:10px; margin-bottom:8px;}}
-.topbtns button {{border:none; border-radius:6px; padding:8px 16px; font-weight:700; font-size:14px; color:white; cursor:pointer;
-  box-shadow:0 2px 6px rgba(0,0,0,.15);}}
-.topbtns .png {{background:{ROJO};}} .topbtns .full {{background:#16806f;}}
-.topbtns button:hover {{filter:brightness(1.12);}}
+.block-container {{padding-top: 3.2rem; padding-bottom: 1rem; max-width: 1500px;}}
+.topbtns {{display:flex; flex-direction:column; gap:8px; margin-left:22px; padding-left:22px; border-left:1px solid rgba(255,255,255,.35);}}
+.topbtns button {{border:1px solid rgba(255,255,255,.55); border-radius:8px; padding:7px 14px; font-weight:700; font-size:13px;
+  color:white; cursor:pointer; background:rgba(255,255,255,.12); white-space:nowrap; transition:all .15s;}}
+.topbtns button:hover {{background:white; color:{ROJO};}}
+.head .dercol {{display:flex; align-items:center;}}
 .head {{display:flex; align-items:center; justify-content:space-between; gap:20px; color:white; border-radius:12px;
   padding:16px 32px; margin-bottom:12px; box-shadow:0 6px 18px rgba(110,6,16,.30);
   background: linear-gradient(90deg, #c4151f 0%, {ROJO} 45%, #5c0a12 100%);}}
@@ -60,19 +60,18 @@ st.markdown(f"""
   border-radius:14px; padding:26px 36px; color:white; text-align:right; margin-bottom:12px;}}
 .banner-css h1 {{font-family:Georgia,serif; font-size:52px; margin:0; color:white;}}
 .hero {{position:relative; display:flex; align-items:center; justify-content:space-between; gap:20px;
-  background: linear-gradient(120deg, #ffffff 0%, #fff5f5 55%, #fde8ea 100%);
-  border:1px solid #f1d4d7; border-left:8px solid {ROJO}; border-radius:16px; padding:18px 26px; margin:10px 0 14px 0;
-  box-shadow:0 6px 20px rgba(166,10,23,.08);}}
+  background:#ffffff; border:1px solid #eceff3; border-radius:16px; padding:16px 24px; margin:10px 0 14px 0;
+  box-shadow:0 4px 16px rgba(0,0,0,.06);}}
 .hero .izq {{display:flex; align-items:center; gap:18px;}}
 .hero .ico {{width:70px; height:70px; border-radius:50%; font-size:36px; display:flex; align-items:center; justify-content:center;
   background: radial-gradient(circle at 35% 30%, #e5323d, {ROJO_OSC}); box-shadow:0 4px 12px rgba(166,10,23,.35);}}
-.hero .k {{font-size:12px; letter-spacing:3px; text-transform:uppercase; color:{ROJO}; font-weight:800;}}
+.hero .k {{font-size:11px; letter-spacing:2.5px; text-transform:uppercase; color:#8a8f98; font-weight:800;}}
 .hero h2 {{margin:2px 0 4px 0; font-size:34px; line-height:1.05; font-weight:900; color:#1a1a1a;}}
-.hero .chips span {{display:inline-block; background:white; border:1px solid #ecc9cd; color:#5a1a20; border-radius:20px;
+.hero .chips span {{display:inline-block; background:#f6f7f9; border:1px solid #e6e8ec; color:#3a3f47; border-radius:20px;
   padding:3px 12px; margin:4px 6px 0 0; font-size:12.5px; font-weight:600;}}
 .hero .chips span b {{color:{ROJO};}}
-.badge {{display:flex; border-radius:14px; overflow:hidden; box-shadow:0 3px 10px rgba(0,0,0,.15); font-weight:900;}}
-.badge div {{padding:10px 26px; font-size:30px; text-align:center;}}
+.badge {{display:flex; border-radius:14px; overflow:hidden; border:2px solid {ROJO}; font-weight:900;}}
+.badge div {{padding:8px 24px; font-size:26px; text-align:center; min-width:110px;}}
 .badge small {{display:block; font-size:10px; letter-spacing:2px; font-weight:700; opacity:.75;}}
 .badge .a {{background:white; color:#1a1a1a;}} .badge .b {{background:{ROJO}; color:white;}}
 .cards {{display:flex; border:1px solid #e2e8f0; border-radius:12px; padding:12px 4px; margin:0 0 16px 0;
@@ -146,14 +145,16 @@ _fecha = f"{_dias[_act.weekday()]} {_act:%d/%m/%Y}"
 
 def encabezado(subtitulo, nombre_png):
     st.markdown(f"""
-<div class='topbtns'>
-  <button id='btn-png' class='png' data-nombre='{nombre_png}'>📷 Descargar imagen HD (PNG)</button>
-  <button id='btn-full' class='full'>⤢ Pantalla completa</button>
-</div>
 <div class='head'>
   <div class='logo'><div class='marca'>Pedregal<i>the fruit company</i></div>{UVA}</div>
   <div class='centro'><h1>APLICACIÓN DE ÁCIDO GIBERÉLICO</h1><p>{subtitulo}</p></div>
-  <div class='der'><div class='l'>Última actualización</div><div class='h'>{_hora}</div><div class='f'>{_fecha}</div></div>
+  <div class='dercol'>
+    <div class='der'><div class='l'>Última actualización</div><div class='h'>{_hora}</div><div class='f'>{_fecha}</div></div>
+    <div class='topbtns'>
+      <button id='btn-png' data-nombre='{nombre_png}'>📷 Descargar imagen HD</button>
+      <button id='btn-full'>⤢ Pantalla completa</button>
+    </div>
+  </div>
 </div>""", unsafe_allow_html=True)
     # botones: descarga PNG (solo tabla + gráfico + histórico) y pantalla completa
     components.html("""
