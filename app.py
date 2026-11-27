@@ -148,6 +148,7 @@ def encabezado(subtitulo, nombre_png):
     funcionen (Streamlit limpia los id/eventos del HTML normal)."""
     components.html(f"""
 <!DOCTYPE html><html><head>
+<script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 <style>
  body {{margin:0; font-family:'Source Sans Pro','Segoe UI',Arial,sans-serif;}}
@@ -184,8 +185,17 @@ document.getElementById('png').onclick = async function() {{
   const b = this, txt = b.innerHTML; b.innerHTML = '⏳ Generando...';
   try {{
     const el = P.querySelector('[class*="st-key-captura"]') || P.querySelector('[data-testid="stMain"]') || P.body;
-    const c = await html2canvas(el, {{scale: 2.5, backgroundColor: '#ffffff', useCORS: true, logging: false}});
-    const a = P.createElement('a'); a.download = '{nombre_png}.png'; a.href = c.toDataURL('image/png');
+    let url;
+    try {{
+      url = await htmlToImage.toPng(el, {{pixelRatio: 2.5, backgroundColor: '#ffffff', skipFonts: true, cacheBust: true}});
+    }} catch (e1) {{
+      const c = await html2canvas(el, {{scale: 2.5, backgroundColor: '#ffffff', useCORS: true, logging: false,
+        onclone: d => {{ const st = d.createElement('style');
+          st.textContent = '*{{letter-spacing:normal!important;word-spacing:normal!important;font-variant-ligatures:none!important}}';
+          d.head.appendChild(st); }} }});
+      url = c.toDataURL('image/png');
+    }}
+    const a = P.createElement('a'); a.download = '{nombre_png}.png'; a.href = url;
     P.body.appendChild(a); a.click(); a.remove();
   }} catch (e) {{ alert('No se pudo generar la imagen: ' + e); }}
   b.innerHTML = txt;
@@ -367,51 +377,51 @@ with captura:
                 st.markdown(f"<div class='sec'>{tit}</div>", unsafe_allow_html=True)
                 st.plotly_chart(barras(L, nom, f, alto=380), use_container_width=True)
 
-    # ======================= comparativo por campaña =======================
-    st.markdown("<div class='sec' style='margin-top:18px'>📊 Comparativo por campaña</div>", unsafe_allow_html=True)
-    nom_c = st.radio("Medida", list(medidas.keys()), horizontal=True, label_visibility="collapsed") \
-        if len(medidas) > 1 else next(iter(medidas))
-    col_c, f_c, _ = medidas[nom_c]
-    k1, k2 = st.columns([1, 1.2])
+# ======================= comparativo por campaña =======================
+st.markdown("<div class='sec' style='margin-top:18px'>📊 Comparativo por campaña</div>", unsafe_allow_html=True)
+nom_c = st.radio("Medida", list(medidas.keys()), horizontal=True, label_visibility="collapsed") \
+    if len(medidas) > 1 else next(iter(medidas))
+col_c, f_c, _ = medidas[nom_c]
+k1, k2 = st.columns([1, 1.2])
 
-    with k1:
-        piv = L.pivot_table(index="N° Aplicación", columns="Año", values=nom_c, aggfunc="mean").sort_index()
-        ddc = L.pivot_table(index="N° Aplicación", columns="Año", values="DDC", aggfunc="mean").sort_index()
-        ys, filas = list(piv.columns), []
-        for n in piv.index:
-            fila = {"Aplicación": APP_TXT.get(n, str(n))}
-            for y in ys:
-                v, dd = piv.loc[n, y], ddc.loc[n, y]
-                fila[str(y)] = "-" if pd.isna(v) else f"{f_c.format(v)}  (DDC {dd:.0f})"
-            if len(ys) >= 2 and pd.notna(piv.loc[n, ys[-1]]) and pd.notna(piv.loc[n, ys[-2]]) and piv.loc[n, ys[-2]]:
-                p = piv.loc[n, ys[-1]] / piv.loc[n, ys[-2]] - 1
-                fila[f"Δ {ys[-1]} vs {ys[-2]}"] = f"{'▲' if p >= 0 else '▼'} {p:+.1%}"
-            filas.append(fila)
-        st.markdown(f"**{nom_c} promedio por aplicación y campaña**")
-        st.dataframe(pd.DataFrame(filas).fillna(""), hide_index=True, use_container_width=True)
-        res = (L.groupby("Año").agg(Lotes=("Lote N", "nunique"), Aplicaciones=(nom_c, "size"),
-                                     DDC=("DDC", "mean"), Promedio=(nom_c, "mean"))
-                 .reset_index().sort_values("Año", ascending=False))
-        res["DDC"] = res["DDC"].round(0)
-        res["Promedio"] = res["Promedio"].map(lambda v: "-" if pd.isna(v) else f_c.format(v))
-        st.dataframe(res.rename(columns={"DDC": "DDC prom."}), hide_index=True, use_container_width=True)
+with k1:
+    piv = L.pivot_table(index="N° Aplicación", columns="Año", values=nom_c, aggfunc="mean").sort_index()
+    ddc = L.pivot_table(index="N° Aplicación", columns="Año", values="DDC", aggfunc="mean").sort_index()
+    ys, filas = list(piv.columns), []
+    for n in piv.index:
+        fila = {"Aplicación": APP_TXT.get(n, str(n))}
+        for y in ys:
+            v, dd = piv.loc[n, y], ddc.loc[n, y]
+            fila[str(y)] = "-" if pd.isna(v) else f"{f_c.format(v)}  (DDC {dd:.0f})"
+        if len(ys) >= 2 and pd.notna(piv.loc[n, ys[-1]]) and pd.notna(piv.loc[n, ys[-2]]) and piv.loc[n, ys[-2]]:
+            p = piv.loc[n, ys[-1]] / piv.loc[n, ys[-2]] - 1
+            fila[f"Δ {ys[-1]} vs {ys[-2]}"] = f"{'▲' if p >= 0 else '▼'} {p:+.1%}"
+        filas.append(fila)
+    st.markdown(f"**{nom_c} promedio por aplicación y campaña**")
+    st.dataframe(pd.DataFrame(filas).fillna(""), hide_index=True, use_container_width=True)
+    res = (L.groupby("Año").agg(Lotes=("Lote N", "nunique"), Aplicaciones=(nom_c, "size"),
+                                 DDC=("DDC", "mean"), Promedio=(nom_c, "mean"))
+             .reset_index().sort_values("Año", ascending=False))
+    res["DDC"] = res["DDC"].round(0)
+    res["Promedio"] = res["Promedio"].map(lambda v: "-" if pd.isna(v) else f_c.format(v))
+    st.dataframe(res.rename(columns={"DDC": "DDC prom."}), hide_index=True, use_container_width=True)
 
-    with k2:
-        fig = go.Figure()
-        for anio, ga in L.dropna(subset=[nom_c, "DDC"]).groupby("Año"):
-            g = ga.groupby("N° Aplicación").agg(ddc=("DDC", "mean"), v=(nom_c, "mean")).reset_index()
-            fig.add_scatter(x=ga["DDC"], y=ga[nom_c], mode="markers", showlegend=False,
-                            marker=dict(color=color_anio.get(anio), size=7, opacity=.35),
-                            hovertext="Lote " + ga["Lote N"] + " · " + ga["Aplicación"] + " · " + str(anio))
-            fig.add_scatter(x=g["ddc"], y=g["v"], mode="lines+markers+text", name=str(anio),
-                            line=dict(color=color_anio.get(anio), width=3), marker=dict(size=10),
-                            text=[APP_TXT.get(n, n) for n in g["N° Aplicación"]], textposition="top center")
-        fig.update_layout(height=430, plot_bgcolor="white", margin=dict(l=10, r=10, t=40, b=10),
-                          title=dict(text=f"{nom_c} vs DDC (línea = promedio por aplicación)", x=.5, font=dict(size=14)),
-                          xaxis=dict(title="DDC", gridcolor="#eee"),
-                          yaxis=dict(title=nom_c, gridcolor="#eee", tickformat=".0%" if "%" in f_c else None),
-                          legend=dict(orientation="h", y=-.15))
-        st.plotly_chart(fig, use_container_width=True)
+with k2:
+    fig = go.Figure()
+    for anio, ga in L.dropna(subset=[nom_c, "DDC"]).groupby("Año"):
+        g = ga.groupby("N° Aplicación").agg(ddc=("DDC", "mean"), v=(nom_c, "mean")).reset_index()
+        fig.add_scatter(x=ga["DDC"], y=ga[nom_c], mode="markers", showlegend=False,
+                        marker=dict(color=color_anio.get(anio), size=7, opacity=.35),
+                        hovertext="Lote " + ga["Lote N"] + " · " + ga["Aplicación"] + " · " + str(anio))
+        fig.add_scatter(x=g["ddc"], y=g["v"], mode="lines+markers+text", name=str(anio),
+                        line=dict(color=color_anio.get(anio), width=3), marker=dict(size=10),
+                        text=[APP_TXT.get(n, n) for n in g["N° Aplicación"]], textposition="top center")
+    fig.update_layout(height=430, plot_bgcolor="white", margin=dict(l=10, r=10, t=40, b=10),
+                      title=dict(text=f"{nom_c} vs DDC (línea = promedio por aplicación)", x=.5, font=dict(size=14)),
+                      xaxis=dict(title="DDC", gridcolor="#eee"),
+                      yaxis=dict(title=nom_c, gridcolor="#eee", tickformat=".0%" if "%" in f_c else None),
+                      legend=dict(orientation="h", y=-.15))
+    st.plotly_chart(fig, use_container_width=True)
 
 # ======================= detalle =======================
 with st.expander("🔎 Detalle de cálculo por cuartel (evaluación usada, crecimiento diario, fuente, foto)"):
