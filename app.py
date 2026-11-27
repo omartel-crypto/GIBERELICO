@@ -144,47 +144,65 @@ _fecha = f"{_dias[_act.weekday()]} {_act:%d/%m/%Y}"
 
 
 def encabezado(subtitulo, nombre_png):
-    st.markdown(f"""
+    """Franja roja + botones. Se dibuja dentro de un componente HTML para que los botones
+    funcionen (Streamlit limpia los id/eventos del HTML normal)."""
+    components.html(f"""
+<!DOCTYPE html><html><head>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<style>
+ body {{margin:0; font-family:'Source Sans Pro','Segoe UI',Arial,sans-serif;}}
+ .head {{display:flex; align-items:center; justify-content:space-between; gap:18px; color:white; border-radius:12px;
+   padding:14px 26px; height:118px; box-sizing:border-box; box-shadow:0 6px 18px rgba(110,6,16,.30);
+   background:linear-gradient(90deg,#c4151f 0%,{ROJO} 45%,#5c0a12 100%);}}
+ .logo {{display:flex; align-items:center; gap:14px; min-width:240px;}}
+ .marca {{font-family:Georgia,'Times New Roman',serif; font-size:38px; font-weight:700; line-height:.9; text-align:right;}}
+ .marca i {{display:block; font-size:15px; font-weight:700; margin-top:4px;}}
+ .centro {{text-align:center; flex:1;}}
+ .centro h1 {{margin:0; font-size:30px; font-weight:800; letter-spacing:.5px;}}
+ .centro p {{margin:5px 0 0 0; font-size:15px; opacity:.92;}}
+ .dercol {{display:flex; align-items:center;}}
+ .der {{text-align:right;}}
+ .der .l {{font-size:12px; letter-spacing:1px; text-transform:uppercase; opacity:.9;}}
+ .der .h {{font-size:28px; font-weight:800; line-height:1.15;}}
+ .der .f {{font-size:12.5px; opacity:.9;}}
+ .btns {{display:flex; flex-direction:column; gap:8px; margin-left:20px; padding-left:20px; border-left:1px solid rgba(255,255,255,.35);}}
+ button {{border:1px solid rgba(255,255,255,.6); border-radius:8px; padding:7px 14px; font-weight:700; font-size:13px;
+   color:white; cursor:pointer; background:rgba(255,255,255,.12); white-space:nowrap; font-family:inherit;}}
+ button:hover {{background:white; color:{ROJO};}}
+</style></head><body>
 <div class='head'>
   <div class='logo'><div class='marca'>Pedregal<i>the fruit company</i></div>{UVA}</div>
   <div class='centro'><h1>APLICACIÓN DE ÁCIDO GIBERÉLICO</h1><p>{subtitulo}</p></div>
   <div class='dercol'>
     <div class='der'><div class='l'>Última actualización</div><div class='h'>{_hora}</div><div class='f'>{_fecha}</div></div>
-    <div class='topbtns'>
-      <button id='btn-png' data-nombre='{nombre_png}'>📷 Descargar imagen HD</button>
-      <button id='btn-full'>⤢ Pantalla completa</button>
-    </div>
+    <div class='btns'><button id='png'>📷 Descargar imagen HD</button><button id='full'>⤢ Pantalla completa</button></div>
   </div>
-</div>""", unsafe_allow_html=True)
-    # botones: descarga PNG (solo tabla + gráfico + histórico) y pantalla completa
-    components.html("""
+</div>
 <script>
 const W = window.parent, P = W.document;
-function conH2C(cb){
-  if (W.html2canvas) return cb();
-  let s = P.getElementById('h2c-lib');
-  if (!s){ s = P.createElement('script'); s.id = 'h2c-lib';
-           s.src = 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js'; P.head.appendChild(s); }
-  s.addEventListener('load', cb);
-}
-function enlazar(){
-  const b1 = P.getElementById('btn-png'), b2 = P.getElementById('btn-full');
-  if (!b1 || !b2){ setTimeout(enlazar, 300); return; }
-  if (!b1.dataset.ok){ b1.dataset.ok = 1;
-    b1.addEventListener('click', () => { const txt = b1.innerHTML; b1.innerHTML = '⏳ Generando...';
-      conH2C(() => { const el = P.querySelector('.st-key-captura') || P.querySelector('section.main');
-        W.html2canvas(el, {scale: 2.5, backgroundColor: '#ffffff', useCORS: true}).then(c => {
-          const a = P.createElement('a'); a.download = (b1.dataset.nombre || 'giberelico') + '.png';
-          a.href = c.toDataURL('image/png'); a.click(); b1.innerHTML = txt; }); }); }); }
-  if (!b2.dataset.ok){ b2.dataset.ok = 1;
-    b2.addEventListener('click', () => { if (!P.fullscreenElement) P.documentElement.requestFullscreen(); else P.exitFullscreen(); }); }
-}
-enlazar();
-</script>""", height=0)
+document.getElementById('png').onclick = async function() {{
+  const b = this, txt = b.innerHTML; b.innerHTML = '⏳ Generando...';
+  try {{
+    const el = P.querySelector('[class*="st-key-captura"]') || P.querySelector('[data-testid="stMain"]') || P.body;
+    const c = await html2canvas(el, {{scale: 2.5, backgroundColor: '#ffffff', useCORS: true, logging: false}});
+    const a = P.createElement('a'); a.download = '{nombre_png}.png'; a.href = c.toDataURL('image/png');
+    P.body.appendChild(a); a.click(); a.remove();
+  }} catch (e) {{ alert('No se pudo generar la imagen: ' + e); }}
+  b.innerHTML = txt;
+}};
+document.getElementById('full').onclick = function() {{
+  const d = P.documentElement;
+  const sal = () => (P.exitFullscreen || P.webkitExitFullscreen).call(P);
+  const ent = (d.requestFullscreen || d.webkitRequestFullscreen);
+  if (P.fullscreenElement || P.webkitFullscreenElement) {{ sal(); return; }}
+  try {{ const r = ent.call(d); if (r && r.catch) r.catch(() => W.open(W.location.href.split('?')[0] + '?embed=true', '_blank')); }}
+  catch (e) {{ W.open(W.location.href.split('?')[0] + '?embed=true', '_blank'); }}
+}};
+</script></body></html>""", height=128)
 
 
 # ======================= vista + filtros =======================
-encabezado("Área de Control de Calidad · Medida proyectada a la fecha de aplicación (evaluación más cercana ± crec. diario)",
+encabezado("Área de Control de Calidad · Proyección a la fecha de aplicación",
            f"Giberelico_{datetime.now(TZ):%Y%m%d_%H%M}")
 nombres = list(VISTAS.keys())
 if hasattr(st, "segmented_control"):
