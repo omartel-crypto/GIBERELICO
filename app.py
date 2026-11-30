@@ -83,20 +83,22 @@ st.markdown(f"""
 .card .d {{font-size:12px; font-weight:700;}} .up {{color:{VERDE};}} .down {{color:{ROJO};}} .nota {{color:#777; font-weight:600;}}
 .sec {{background:{CREMA}; border-radius:8px 8px 0 0; text-align:center; font-weight:800; padding:5px; font-size:14px;
   border:1px solid #d9c77a; color:#1a1a1a; margin-top:6px;}}
-.tabla-wrap {{max-height:none; overflow-x:auto; border:1px solid #d9c77a; border-top:none; border-radius:0 0 8px 8px;}}
+.tabla-wrap {{max-height:none; overflow-x:auto; background:white; border:1px solid #d9c77a; border-top:none; border-radius:0 0 8px 8px;}}
 [class*="st-key-tabla_cap"]:fullscreen {{background:white; padding:24px 28px; overflow:auto;}}
 [class*="st-key-tabla_cap"]:fullscreen .solo-export {{display:block !important; font-size:18px !important;}}
 [class*="st-key-tabla_cap"]:fullscreen table.ap {{font-size:17px;}}
-table.ap {{width:100%; border-collapse:collapse; font-size:14.5px; white-space:nowrap; color:#111; font-weight:600;}}
-table.ap th {{background:{ROJO}; color:white; padding:10px 14px; position:sticky; top:0; z-index:1; font-size:13.5px;
-  font-weight:800; border-right:1px solid rgba(255,255,255,.25);}}
-table.ap td {{padding:8px 12px; border-bottom:1px solid #e6e6e6; border-right:1px solid #eeeeee; text-align:center; min-width:60px;}}
+table.ap {{width:auto; margin:0 auto; border-collapse:collapse; font-size:14px; color:#111; font-weight:600;}}
+table.ap th {{background:{ROJO}; color:white; padding:8px 9px; position:sticky; top:0; z-index:1; font-size:12.5px;
+  font-weight:800; line-height:1.15; white-space:normal; max-width:90px; text-align:center;
+  border-right:1px solid rgba(255,255,255,.25);}}
+table.ap td {{padding:6px 9px; border-bottom:1px solid #e6e6e6; border-right:1px solid #eeeeee; text-align:center;
+  white-space:nowrap;}}
 table.ap tr.anio td {{border-top:2px solid #9aa0a6;}}
 table.ap tr.lot td {{border-top:3px solid {ROJO};}}
-table.ap td.g {{font-weight:900; background:#fafafa; vertical-align:middle; font-size:18px; min-width:80px;}}
+table.ap td.g {{font-weight:900; background:#fafafa; vertical-align:middle; font-size:17px;}}
 table.ap td.g small {{display:block; font-size:12px; color:{ROJO}; font-weight:900;}}
-table.ap td.ddc {{color:#c0202c; font-weight:900; font-size:15.5px;}}
-table.ap td.med {{color:{VERDE}; font-weight:900; background:#eef8f0; font-size:16px;}}
+table.ap td.ddc {{color:#c0202c; font-weight:900; font-size:15px;}}
+table.ap td.med {{color:{VERDE}; font-weight:900; background:#eef8f0; font-size:15.5px;}}
 table.ap td.med small {{display:block; color:#666; font-weight:700; font-size:11px;}}
 table.ap td.dos {{font-weight:800;}}
 table.ap td small.orig {{display:block; color:#777; font-weight:700; font-size:11px;}}
@@ -313,8 +315,8 @@ st.markdown("<div class='cards'>" + "".join(
 
 # ======================= tabla por lote =======================
 def tabla_html(data):
-    head = ["Lote", "Año", "N° Apl.", "Fecha Apl.", "Producto", "Modo Aplicación", "DDC"] + list(medidas) + \
-           ["Dosis (g)", "Mojam. (lts/ha)"]
+    head = ["Lote", "Año", "N° Apl.", "Fecha Apl.", "Producto", "Modo Apl.", "DDC"] + list(medidas) + \
+           ["Dosis (g)", "Mojam. (L/ha)"]
     h = "<table class='ap'><tr>" + "".join(f"<th>{x}</th>" for x in head) + "</tr>"
     data = data.sort_values(["Fundo", "Lote N", "Año", "N° Aplicación", "Fecha Aplicación"], ascending=[True, True, False, True, True])
     for _, gl in data.groupby(["Fundo", "Lote N"], sort=False):
@@ -435,10 +437,13 @@ with captura:
     st.write("")
     if len(medidas) == 1:
         nom, (col, f, _) = next(iter(medidas.items()))
-        bloque_tabla()
-        st.markdown(f"<div class='sec' style='margin-top:14px'>Tamaño {nom} a la fecha de aplicación</div>",
-                    unsafe_allow_html=True)
-        st.plotly_chart(barras(L, nom, f), use_container_width=True)
+        A, B = st.columns([1.12, 1], gap="medium")
+        with A:
+            bloque_tabla()
+        with B:
+            st.markdown("<div style='height:50px'></div>", unsafe_allow_html=True)   # alinear con la tabla
+            st.markdown(f"<div class='sec'>Tamaño {nom} a la fecha de aplicación</div>", unsafe_allow_html=True)
+            st.plotly_chart(barras(L, nom, f, alto=470), use_container_width=True)
     else:
         bloque_tabla()
         cols = st.columns(len(medidas))
