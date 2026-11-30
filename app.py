@@ -19,7 +19,8 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 ROJO, ROJO_OSC, VERDE, CREMA = "#a60a17", "#6e0610", "#1e7a34", "#f3e3a6"
 COLOR_ANIO = ["#c9c9c9", "#e88a92", "#d0303c", "#a60a17", "#6e0610"]
 APP_TXT = {1: "1era", 2: "2da", 3: "3ra", 4: "4ta", 5: "5ta", 6: "6ta"}
-UNIDADES = {"Crecisac": "gramos (g)", "Sonar": "litros (l)"}
+UNIDADES = {"Crecisac": "gramos (g)", "Sonar": "L ÷ 0.0312 = g"}
+SONAR_L_POR_G = 0.0312   # 1 g de Crecisac equivale a 0.0312 L de Sonar
 
 # medida: (columna, formato, ¿se proyecta?)
 VISTAS = {
@@ -82,16 +83,21 @@ st.markdown(f"""
 .card .d {{font-size:12px; font-weight:700;}} .up {{color:{VERDE};}} .down {{color:{ROJO};}} .nota {{color:#777; font-weight:600;}}
 .sec {{background:{CREMA}; border-radius:8px 8px 0 0; text-align:center; font-weight:800; padding:5px; font-size:14px;
   border:1px solid #d9c77a; color:#1a1a1a; margin-top:6px;}}
-.tabla-wrap {{max-height:480px; overflow:auto; border:1px solid #d9c77a; border-top:none; border-radius:0 0 8px 8px;}}
-table.ap {{width:100%; border-collapse:collapse; font-size:13px; white-space:nowrap;}}
-table.ap th {{background:{ROJO}; color:white; padding:7px 8px; position:sticky; top:0; z-index:1; font-size:12px;}}
-table.ap td {{padding:5px 8px; border-bottom:1px solid #f0f0f0; text-align:center;}}
-table.ap td.g {{font-weight:900; background:#fafafa; vertical-align:top; font-size:15px; min-width:64px;}}
-table.ap td.g small {{display:block; font-size:11px; color:{ROJO}; font-weight:800;}}
-table.ap td.ddc {{color:#d0303c; font-weight:800;}}
-table.ap td.med {{color:{VERDE}; font-weight:900; background:#f3fbf4;}}
-table.ap td.med small {{display:block; color:#888; font-weight:600; font-size:10px;}}
-table.ap td.ctl {{color:#999; font-size:11px;}}
+.tabla-wrap {{max-height:560px; overflow:auto; border:1px solid #d9c77a; border-top:none; border-radius:0 0 8px 8px;}}
+table.ap {{width:100%; border-collapse:collapse; font-size:14.5px; white-space:nowrap; color:#111; font-weight:600;}}
+table.ap th {{background:{ROJO}; color:white; padding:10px 14px; position:sticky; top:0; z-index:1; font-size:13.5px;
+  font-weight:800; border-right:1px solid rgba(255,255,255,.25);}}
+table.ap td {{padding:8px 14px; border-bottom:1px solid #e6e6e6; border-right:1px solid #eeeeee; text-align:center; min-width:70px;}}
+table.ap tr.anio td {{border-top:2px solid #9aa0a6;}}
+table.ap tr.lot td {{border-top:3px solid {ROJO};}}
+table.ap td.g {{font-weight:900; background:#fafafa; vertical-align:middle; font-size:18px; min-width:80px;}}
+table.ap td.g small {{display:block; font-size:12px; color:{ROJO}; font-weight:900;}}
+table.ap td.ddc {{color:#c0202c; font-weight:900; font-size:15.5px;}}
+table.ap td.med {{color:{VERDE}; font-weight:900; background:#eef8f0; font-size:16px;}}
+table.ap td.med small {{display:block; color:#666; font-weight:700; font-size:11px;}}
+table.ap td.dos {{font-weight:800;}}
+table.ap td small.orig {{display:block; color:#777; font-weight:700; font-size:11px;}}
+table.ap td.ctl, table.ap span.ctl {{color:#777; font-size:11.5px; font-weight:700;}}
 table.ap tr:hover td {{background:#fff6f6;}}
 </style>
 """, unsafe_allow_html=True)
@@ -107,6 +113,9 @@ def cargar():
     d["Año"] = d["Año"].astype(int)
     d["N° Aplicación"] = d["N° Aplicación"].astype(int)
     d["Aplicación"] = d["N° Aplicación"].map(APP_TXT).fillna(d["N° Aplicación"].astype(str) + "ta")
+    es_sonar = d["Producto"].astype(str).str.strip().str.lower().eq("sonar")
+    d["Dosis (g)"] = d["Dosis Activo (gr)"].where(~es_sonar, d["Dosis Activo (gr)"] / SONAR_L_POR_G).round(1)
+    d["Dosis original"] = d["Dosis Activo (gr)"].map(lambda v: f"{v:g}") + es_sonar.map({True: " L", False: " g"})
     d["Lote N"] = d["Lote"].astype(str).str.replace("L", "", regex=False).str.zfill(3)
     d["Lote filtro"] = d["Lote N"] + " · " + d["Fundo"].str.title()
     return d
@@ -115,7 +124,7 @@ def cargar():
 def por_lote(data, medidas):
     """Una fila por Lote / Año / Aplicación / Producto-Dosis (2026 calibre se aplicó por cuartel)."""
     llave = ["Fundo", "Lote N", "Abrev. Variedad", "Variedad", "Año", "N° Aplicación", "Aplicación",
-             "Fecha Aplicación", "Producto", "Dosis Activo (gr)", "Modo Aplicación", "Mojamiento (lts/ha)"]
+             "Fecha Aplicación", "Producto", "Dosis (g)", "Dosis original", "Modo Aplicación", "Mojamiento (lts/ha)"]
     agg = {"DDC": ("DDC Aplicación", "mean"),
            "Cuarteles": ("Cuartel", "nunique")}
     for nom, (col, _, _) in medidas.items():
@@ -187,7 +196,8 @@ document.getElementById('png').onclick = async function() {{
     const el = P.querySelector('[class*="st-key-captura"]') || P.querySelector('[data-testid="stMain"]') || P.body;
     let url;
     try {{
-      url = await htmlToImage.toPng(el, {{pixelRatio: 2.5, backgroundColor: '#ffffff', skipFonts: true, cacheBust: true}});
+      url = await htmlToImage.toPng(el, {{pixelRatio: 2.5, backgroundColor: '#ffffff', skipFonts: true, cacheBust: true,
+                                          filter: n => n.tagName !== 'IFRAME'}});
     }} catch (e1) {{
       const c = await html2canvas(el, {{scale: 2.5, backgroundColor: '#ffffff', useCORS: true, logging: false,
         onclone: d => {{ const st = d.createElement('style');
@@ -301,7 +311,7 @@ st.markdown("<div class='cards'>" + "".join(
 # ======================= tabla por lote =======================
 def tabla_html(data):
     head = ["Lote", "Año", "N° Apl.", "Fecha Apl.", "Producto", "Modo Aplicación", "DDC"] + list(medidas) + \
-           ["Dosis Activo", "Mojam. (lts/ha)"]
+           ["Dosis (g)", "Mojam. (lts/ha)"]
     h = "<table class='ap'><tr>" + "".join(f"<th>{x}</th>" for x in head) + "</tr>"
     data = data.sort_values(["Fundo", "Lote N", "Año", "N° Aplicación", "Fecha Aplicación"], ascending=[True, True, False, True, True])
     for _, gl in data.groupby(["Fundo", "Lote N"], sort=False):
@@ -309,7 +319,8 @@ def tabla_html(data):
         for anio, ga in gl.groupby("Año", sort=False):
             first_a = True
             for _, r in ga.iterrows():
-                h += "<tr>"
+                cls = "lot" if first_l else ("anio" if first_a else "")
+                h += f"<tr class='{cls}'>"
                 if first_l:
                     h += f"<td class='g' rowspan='{len(gl)}'>{r['Lote N']}<small>{r['Abrev. Variedad']}</small></td>"
                     first_l = False
@@ -328,8 +339,52 @@ def tabla_html(data):
                         sub = "<small>eval. mismo día</small>" if abs(dd) < .5 else \
                               f"<small>eval. {abs(dd):.0f}d {'antes' if dd > 0 else 'después'}</small>"
                     h += f"<td class='med'>{v}{sub}</td>"
-                h += f"<td>{r['Dosis Activo (gr)']:g}</td><td>{r['Mojamiento (lts/ha)']:.0f}</td></tr>"
+                dos = f"{r['Dosis (g)']:g}"
+                if r["Producto"] == "Sonar":
+                    dos += f"<small class='orig'>{r['Dosis original']}</small>"
+                h += f"<td class='dos'>{dos}</td><td>{r['Mojamiento (lts/ha)']:.0f}</td></tr>"
     return h + "</table>"
+
+
+def boton_png(texto, clave, nombre, alto=46):
+    """Botón que exporta a PNG HD solo el contenedor st.container(key=clave)."""
+    components.html(f"""
+<script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js"></script>
+<style>body{{margin:0;text-align:right;font-family:'Source Sans Pro','Segoe UI',Arial,sans-serif}}
+button{{border:none;border-radius:8px;padding:8px 16px;font-weight:800;font-size:13.5px;color:white;cursor:pointer;
+background:{ROJO};box-shadow:0 2px 6px rgba(0,0,0,.18)}} button:hover{{background:{ROJO_OSC}}}</style>
+<button id='b'>{texto}</button>
+<script>
+const P = window.parent.document;
+document.getElementById('b').onclick = async function() {{
+  const b = this, t = b.innerHTML; b.innerHTML = '⏳ Generando...';
+  try {{
+    const el = P.querySelector('[class*="st-key-{clave}"]');
+    const wrap = el.querySelector('.tabla-wrap');           // mostrar la tabla completa, sin scroll
+    const prev = wrap ? wrap.style.maxHeight : null; if (wrap) wrap.style.maxHeight = 'none';
+    const ctx = el.querySelector('.solo-export'); if (ctx) ctx.style.display = 'block';
+    const url = await htmlToImage.toPng(el, {{pixelRatio: 3, backgroundColor: '#ffffff', skipFonts: true, cacheBust: true}});
+    if (wrap) wrap.style.maxHeight = prev; if (ctx) ctx.style.display = 'none';
+    const a = P.createElement('a'); a.download = '{nombre}.png'; a.href = url; P.body.appendChild(a); a.click(); a.remove();
+  }} catch (e) {{ alert('No se pudo generar la imagen: ' + e); }}
+  b.innerHTML = t;
+}};
+</script>""", height=alto)
+
+
+def bloque_tabla():
+    boton_png("📋 Exportar solo tabla (PNG)", "tabla_cap",
+              "Tabla_" + V["titulo"].replace(" ", "_") + f"_{datetime.now(TZ):%Y%m%d_%H%M}")
+    try:
+        cont = st.container(key="tabla_cap")
+    except TypeError:
+        cont = st.container()
+    with cont:
+        st.markdown(f"<div class='solo-export' style='display:none;font-weight:800;color:{ROJO};font-size:14px;"
+                    f"margin:0 0 4px 2px'>🍇 {_ctx}</div>", unsafe_allow_html=True)
+        st.markdown(f"<div class='sec'>Aplicación de {V['titulo']} · por lote · dosis en gramos</div>",
+                    unsafe_allow_html=True)
+        st.markdown(f"<div class='tabla-wrap'>{tabla_html(L)}</div>", unsafe_allow_html=True)
 
 
 def barras(data, nom, f, alto=430):
@@ -362,14 +417,12 @@ with captura:
         nom, (col, f, _) = next(iter(medidas.items()))
         A, B = st.columns([1.3, 1])
         with A:
-            st.markdown(f"<div class='sec'>Aplicación de {V['titulo']} · por lote</div>", unsafe_allow_html=True)
-            st.markdown(f"<div class='tabla-wrap'>{tabla_html(L)}</div>", unsafe_allow_html=True)
+            bloque_tabla()
         with B:
             st.markdown(f"<div class='sec'>Tamaño {nom} a la fecha de aplicación</div>", unsafe_allow_html=True)
             st.plotly_chart(barras(L, nom, f), use_container_width=True)
     else:
-        st.markdown(f"<div class='sec'>Aplicación de {V['titulo']} · por lote</div>", unsafe_allow_html=True)
-        st.markdown(f"<div class='tabla-wrap'>{tabla_html(L)}</div>", unsafe_allow_html=True)
+        bloque_tabla()
         cols = st.columns(len(medidas))
         for c, (nom, (col, f, proy)) in zip(cols, medidas.items()):
             with c:
@@ -426,7 +479,7 @@ with k2:
 # ======================= detalle =======================
 with st.expander("🔎 Detalle de cálculo por cuartel (evaluación usada, crecimiento diario, fuente, foto)"):
     base = ["Campaña", "Fundo", "Variedad", "Lote N", "Cuartel", "N° Aplicación", "Fecha Aplicación",
-            "Fecha Cianamida (BD)", "DDC Aplicación", "Producto", "Dosis Activo (gr)", "Modo Aplicación",
+            "Fecha Cianamida (BD)", "DDC Aplicación", "Producto", "Dosis Activo (gr)", "Dosis (g)", "Modo Aplicación",
             "Mojamiento (lts/ha)"]
     extra = []
     for nom, (col, _, _) in medidas.items():
