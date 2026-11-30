@@ -83,11 +83,14 @@ st.markdown(f"""
 .card .d {{font-size:12px; font-weight:700;}} .up {{color:{VERDE};}} .down {{color:{ROJO};}} .nota {{color:#777; font-weight:600;}}
 .sec {{background:{CREMA}; border-radius:8px 8px 0 0; text-align:center; font-weight:800; padding:5px; font-size:14px;
   border:1px solid #d9c77a; color:#1a1a1a; margin-top:6px;}}
-.tabla-wrap {{max-height:560px; overflow:auto; border:1px solid #d9c77a; border-top:none; border-radius:0 0 8px 8px;}}
+.tabla-wrap {{max-height:none; overflow-x:auto; border:1px solid #d9c77a; border-top:none; border-radius:0 0 8px 8px;}}
+[class*="st-key-tabla_cap"]:fullscreen {{background:white; padding:24px 28px; overflow:auto;}}
+[class*="st-key-tabla_cap"]:fullscreen .solo-export {{display:block !important; font-size:18px !important;}}
+[class*="st-key-tabla_cap"]:fullscreen table.ap {{font-size:17px;}}
 table.ap {{width:100%; border-collapse:collapse; font-size:14.5px; white-space:nowrap; color:#111; font-weight:600;}}
 table.ap th {{background:{ROJO}; color:white; padding:10px 14px; position:sticky; top:0; z-index:1; font-size:13.5px;
   font-weight:800; border-right:1px solid rgba(255,255,255,.25);}}
-table.ap td {{padding:8px 14px; border-bottom:1px solid #e6e6e6; border-right:1px solid #eeeeee; text-align:center; min-width:70px;}}
+table.ap td {{padding:8px 12px; border-bottom:1px solid #e6e6e6; border-right:1px solid #eeeeee; text-align:center; min-width:60px;}}
 table.ap tr.anio td {{border-top:2px solid #9aa0a6;}}
 table.ap tr.lot td {{border-top:3px solid {ROJO};}}
 table.ap td.g {{font-weight:900; background:#fafafa; vertical-align:middle; font-size:18px; min-width:80px;}}
@@ -346,35 +349,52 @@ def tabla_html(data):
     return h + "</table>"
 
 
-def boton_png(texto, clave, nombre, alto=46):
-    """Botón que exporta a PNG HD solo el contenedor st.container(key=clave)."""
+def botones_tabla(clave, nombre, alto=50):
+    """Botones sobre la tabla: exportar SOLO la tabla a PNG HD y ver la tabla en pantalla completa."""
     components.html(f"""
 <script src="https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js"></script>
-<style>body{{margin:0;text-align:right;font-family:'Source Sans Pro','Segoe UI',Arial,sans-serif}}
-button{{border:none;border-radius:8px;padding:8px 16px;font-weight:800;font-size:13.5px;color:white;cursor:pointer;
-background:{ROJO};box-shadow:0 2px 6px rgba(0,0,0,.18)}} button:hover{{background:{ROJO_OSC}}}</style>
-<button id='b'>{texto}</button>
+<style>body{{margin:0;display:flex;justify-content:flex-end;gap:10px;font-family:'Source Sans Pro','Segoe UI',Arial,sans-serif}}
+button{{border:none;border-radius:8px;padding:9px 18px;font-weight:800;font-size:14px;color:white;cursor:pointer;
+box-shadow:0 2px 6px rgba(0,0,0,.18)}} #b{{background:{ROJO}}} #f{{background:#16806f}} button:hover{{filter:brightness(1.15)}}</style>
+<button id='f'>⤢ Ver tabla en pantalla completa</button><button id='b'>📋 Exportar solo tabla (PNG)</button>
 <script>
-const P = window.parent.document;
+const W = window.parent, P = W.document;
+const bloque = () => P.querySelector('[class*="st-key-{clave}"]');
 document.getElementById('b').onclick = async function() {{
   const b = this, t = b.innerHTML; b.innerHTML = '⏳ Generando...';
   try {{
-    const el = P.querySelector('[class*="st-key-{clave}"]');
-    const wrap = el.querySelector('.tabla-wrap');           // mostrar la tabla completa, sin scroll
-    const prev = wrap ? wrap.style.maxHeight : null; if (wrap) wrap.style.maxHeight = 'none';
+    const el = bloque();
     const ctx = el.querySelector('.solo-export'); if (ctx) ctx.style.display = 'block';
-    const url = await htmlToImage.toPng(el, {{pixelRatio: 3, backgroundColor: '#ffffff', skipFonts: true, cacheBust: true}});
-    if (wrap) wrap.style.maxHeight = prev; if (ctx) ctx.style.display = 'none';
+    const url = await htmlToImage.toPng(el, {{pixelRatio: 3, backgroundColor: '#ffffff', skipFonts: true, cacheBust: true,
+                                             width: el.scrollWidth, height: el.scrollHeight}});
+    if (ctx) ctx.style.display = 'none';
     const a = P.createElement('a'); a.download = '{nombre}.png'; a.href = url; P.body.appendChild(a); a.click(); a.remove();
   }} catch (e) {{ alert('No se pudo generar la imagen: ' + e); }}
   b.innerHTML = t;
+}};
+function verEnCapa() {{   // respaldo si el navegador no permite pantalla completa
+  const el = bloque(); const capa = P.createElement('div');
+  capa.style.cssText = 'position:fixed;inset:0;z-index:999999;background:white;overflow:auto;padding:24px 28px';
+  const cerrar = P.createElement('button'); cerrar.innerHTML = '✕ Cerrar (Esc)';
+  cerrar.style.cssText = 'position:fixed;top:14px;right:22px;z-index:1000000;border:none;border-radius:8px;padding:9px 18px;' +
+                         'font-weight:800;font-size:14px;color:white;background:{ROJO};cursor:pointer';
+  const copia = el.cloneNode(true); const ctx = copia.querySelector('.solo-export'); if (ctx) ctx.style.display = 'block';
+  copia.querySelectorAll('table').forEach(t => t.style.fontSize = '17px');
+  capa.appendChild(copia); P.body.appendChild(capa); P.body.appendChild(cerrar);
+  const salir = () => {{ capa.remove(); cerrar.remove(); P.removeEventListener('keydown', tecla); }};
+  const tecla = e => {{ if (e.key === 'Escape') salir(); }};
+  cerrar.onclick = salir; P.addEventListener('keydown', tecla);
+}}
+document.getElementById('f').onclick = function() {{
+  const el = bloque();
+  const ir = el.requestFullscreen || el.webkitRequestFullscreen;
+  try {{ const r = ir.call(el); if (r && r.catch) r.catch(verEnCapa); }} catch (e) {{ verEnCapa(); }}
 }};
 </script>""", height=alto)
 
 
 def bloque_tabla():
-    boton_png("📋 Exportar solo tabla (PNG)", "tabla_cap",
-              "Tabla_" + V["titulo"].replace(" ", "_") + f"_{datetime.now(TZ):%Y%m%d_%H%M}")
+    botones_tabla("tabla_cap", "Tabla_" + V["titulo"].replace(" ", "_") + f"_{datetime.now(TZ):%Y%m%d_%H%M}")
     try:
         cont = st.container(key="tabla_cap")
     except TypeError:
@@ -415,12 +435,10 @@ with captura:
     st.write("")
     if len(medidas) == 1:
         nom, (col, f, _) = next(iter(medidas.items()))
-        A, B = st.columns([1.3, 1])
-        with A:
-            bloque_tabla()
-        with B:
-            st.markdown(f"<div class='sec'>Tamaño {nom} a la fecha de aplicación</div>", unsafe_allow_html=True)
-            st.plotly_chart(barras(L, nom, f), use_container_width=True)
+        bloque_tabla()
+        st.markdown(f"<div class='sec' style='margin-top:14px'>Tamaño {nom} a la fecha de aplicación</div>",
+                    unsafe_allow_html=True)
+        st.plotly_chart(barras(L, nom, f), use_container_width=True)
     else:
         bloque_tabla()
         cols = st.columns(len(medidas))
